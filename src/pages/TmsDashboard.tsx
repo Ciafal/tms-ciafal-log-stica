@@ -39,7 +39,6 @@ import { useRealtime } from '@/hooks/use-realtime'
 import {
   QueueEntryEntity,
   SapSalesOrderEntity,
-  OportunidadeComplementoCargaEntity,
   VehicleEntity,
   DriverEntity,
   FreightRuleParameterEntity,
@@ -57,7 +56,7 @@ export const TmsDashboard: React.FC = () => {
   const { user } = useAuth()
   const [orders, setOrders] = useState<SapSalesOrderEntity[]>([])
   const [queueEntries, setQueueEntries] = useState<QueueEntryEntity[]>([])
-  const [opportunities, setOpportunities] = useState<OportunidadeComplementoCargaEntity[]>([])
+  const [opportunityCount, setOpportunityCount] = useState(0)
   const [cargos, setCargos] = useState<any[]>([])
   const [vehicles, setVehicles] = useState<VehicleEntity[]>([])
   const [drivers, setDrivers] = useState<DriverEntity[]>([])
@@ -121,11 +120,12 @@ export const TmsDashboard: React.FC = () => {
   const fetchGeneralData = useCallback(async () => {
     try {
       setDataError(null)
-      const [ordersData, queueData, oppsData, cargosData, vehiclesData, driversData, paramsData] =
+      const [ordersData, queueData, oppsData, centralData, cargosData, vehiclesData, driversData, paramsData] =
         await Promise.all([
           TmsService.getSapSalesOrders(),
           TmsService.getOperationalQueue(),
           TmsService.getComplementOpportunities(),
+          TmsService.getLoadComplementOpportunities(),
           TmsService.getCargos(),
           TmsService.getVehicles(),
           TmsService.getDrivers(),
@@ -133,7 +133,7 @@ export const TmsDashboard: React.FC = () => {
         ])
       setOrders(ordersData || [])
       setQueueEntries(queueData || [])
-      setOpportunities(oppsData || [])
+      setOpportunityCount((oppsData?.length ?? 0) + (centralData || []).filter(o => /^COMP-\d{6,}$/.test(o.opportunity_code)).length)
       setCargos(cargosData || [])
       setVehicles(vehiclesData || [])
       setDrivers(driversData || [])
@@ -410,7 +410,7 @@ export const TmsDashboard: React.FC = () => {
           {/* Card 6: Complementos Possíveis */}
           <KpiCard
             title="Complementos CRM"
-            value={opportunities.length}
+            value={opportunityCount}
             description="Oportunidades"
             variant="purple"
             status="Avisados"
@@ -712,7 +712,7 @@ export const TmsDashboard: React.FC = () => {
           {/* Card 6: Alertas Comerciais */}
           <KpiCard
             title="Alertas Comerciais"
-            value={opportunities.length}
+            value={opportunityCount}
             description="CRM 360° Notificado"
             variant="purple"
           />
