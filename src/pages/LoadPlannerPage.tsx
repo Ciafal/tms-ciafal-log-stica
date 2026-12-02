@@ -69,7 +69,8 @@ import { useRealtime } from '@/hooks/use-realtime'
 import { CustomerLogisticInfoEntity } from '@/domain/customerLogisticInfoEngine'
 import { customerLogisticInfoService } from '@/services/customerLogisticInfoService'
 import { CustomerLogisticDetailModal } from '@/components/CustomerLogisticDetailModal'
-import { useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
+import pb from '@/lib/pocketbase/client'
 import { RouteAdditionModal } from '@/components/load-planner/RouteAdditionModal'
 import { CreateMixedLoadModal } from '@/components/load-planner/CreateMixedLoadModal'
 import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
@@ -479,22 +480,38 @@ export const LoadPlannerPage: React.FC = () => {
     setSelectedOrders((prev) => prev.filter((o) => o.id !== orderId))
   }
 
+  const [criandoComplemento, setCriandoComplemento] = useState(false)
+  const [complementoCriado, setComplementoCriado] = useState<{ chave: string; codigo: string }>()
+  const contextoComplemento = complementOpportunity && selectedQueueVehicle ? {
+    fila: selectedQueueVehicle.id,
+    itinerario: filterItinerary,
+    data: filterDate,
+    itens: selectedOrders.map(o => ({ id: o.id, pesoKg: o.weight_kg })).sort((a, b) => a.id.localeCompare(b.id)),
+  } : null
+  const chaveComplemento = JSON.stringify(contextoComplemento)
+  const codigoComplemento = complementoCriado?.chave === chaveComplemento ? complementoCriado.codigo : undefined
+
   const handleGenerateComplementOpportunity = async () => {
-    if (!complementOpportunity) return
+    if (!contextoComplemento || criandoComplemento || codigoComplemento) return
+    setCriandoComplemento(true)
     try {
-      const opp = await TmsService.createComplementOpportunity(complementOpportunity)
-      if (opp) {
-        toast({
-          title: 'Oportunidade de Complemento Gerada',
-          description: `Identificado saldo de ${formatTons(complementOpportunity.balance_kg, { fromKg: true })}. Enviado para análise comercial / CRM.`,
-        })
-      }
-    } catch (err: any) {
+      const oportunidade = await pb.send<{ codigo: string; criada: boolean }>('/backend/v1/tms/planejamento/complementos', {
+        method: 'POST', body: contextoComplemento,
+      })
+      setComplementoCriado({ chave: chaveComplemento, codigo: oportunidade.codigo })
       toast({
-        title: 'Erro',
-        description: err?.message || 'Falha ao registrar oportunidade.',
+        title: oportunidade.criada ? 'Oportunidade de complemento gerada' : 'Oportunidade de complemento já registrada',
+        description: oportunidade.codigo + ' disponível em Complemento de Cargas.',
+      })
+    } catch (err: unknown) {
+      const e = err as { response?: { error?: string }; message?: string }
+      toast({
+        title: 'Erro ao gerar oportunidade',
+        description: e.response?.error || e.message || 'Falha ao registrar oportunidade.',
         variant: 'destructive',
       })
+    } finally {
+      setCriandoComplemento(false)
     }
   }
 
@@ -1348,13 +1365,18 @@ export const LoadPlannerPage: React.FC = () => {
                     <p className="text-[11px] text-purple-800">
                       Existem pedidos no mesmo itinerário que cabem no saldo residual do veículo.
                     </p>
-                    <Button
-                      size="sm"
-                      onClick={handleGenerateComplementOpportunity}
-                      className="w-full bg-purple-600 hover:bg-purple-700 text-white text-xs h-7 font-semibold"
-                    >
-                      Gerar Alerta de Oportunidade para CRM 360°
-                    </Button>
+                    {codigoComplemento ? (
+                      <Button asChild size="sm" variant="outline" className="w-full">
+                        <Link to={'/tms/complemento-cargas?oportunidade=' + encodeURIComponent(codigoComplemento)}>
+                          Ver oportunidade {codigoComplemento} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Link>
+                      </Button>
+                    ) : (
+                      <Button size="sm" onClick={handleGenerateComplementOpportunity} disabled={criandoComplemento || !filterDate}
+                        className="w-full h-auto min-h-8 whitespace-normal bg-purple-600 text-xs font-semibold text-white hover:bg-purple-700">
+                        {criandoComplemento ? 'Registrando oportunidade…' : 'Gerar oportunidade de complemento de carga'}
+                      </Button>
+                    )}
                   </div>
                 )}
 

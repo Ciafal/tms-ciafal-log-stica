@@ -1,5 +1,6 @@
 import { materialLabel } from '@/utils/material'
 import React, { useState, useEffect, useMemo } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   Layers,
   Sparkles,
@@ -137,8 +138,10 @@ export const ComplementCargosPage: React.FC = () => {
     Record<string, LoadComplementCandidateEntity[]>
   >({})
   const [isLoading, setIsLoading] = useState(true)
-  const [searchQuery, setSearchQuery] = useState('')
-  const [activeTab, setActiveTab] = useState<'ativas' | 'excecoes' | 'todas'>('ativas')
+  const [parametros] = useSearchParams()
+  const codigoVinculado = parametros.get('oportunidade') || ''
+  const [searchQuery, setSearchQuery] = useState(codigoVinculado)
+  const [activeTab, setActiveTab] = useState<'ativas' | 'excecoes' | 'todas'>(codigoVinculado ? 'todas' : 'ativas')
 
   // Filtros avançados
   const [filterStatus, setFilterStatus] = useState<string>('all')
@@ -1014,7 +1017,7 @@ export const ComplementCargosPage: React.FC = () => {
             <span>MOTOR INTEGRADO DE RECOMENDAÇÃO (ANTI-ALUCINAÇÃO)</span>
           </div>
           <p className="text-[11px] leading-relaxed text-slate-700 dark:text-slate-300">
-            Todas as oportunidades nascem automaticamente das programações do{' '}
+            As oportunidades podem ser registradas no Planejador de Cargas ou geradas a partir das programações do{' '}
             <strong>Roteirizador & Simulador</strong>. A IA analisa histórico de compras reais e
             disponibilidade em estoque/PCP, nunca inserindo pedido manual na carga — a venda nasce
             no SAP e o TMS correlaciona automaticamente via RFC/BAPI.
