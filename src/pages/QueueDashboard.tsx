@@ -265,7 +265,7 @@ export const QueueDashboard: React.FC = () => {
   const matrixData = useMemo(() => {
     const datesMap = new Map<
       string,
-      Map<string, { porta: number; fora: number; prog: number; totalCapKg: number }>
+      Map<string, { porta: number; fora: number; prog: number; totalCapKg: number; motoristas: Set<string> }>
     >()
 
     entradasParaDisponibilidade(queueEntries).forEach((e) => {
@@ -276,7 +276,9 @@ export const QueueDashboard: React.FC = () => {
         datesMap.set(dateKey, new Map())
       }
       const itinMap = datesMap.get(dateKey)!
-      const cur = itinMap.get(itinKey) || { porta: 0, fora: 0, prog: 0, totalCapKg: 0 }
+      const cur = itinMap.get(itinKey) || { porta: 0, fora: 0, prog: 0, totalCapKg: 0, motoristas: new Set<string>() }
+      const motorista = e.driver_name_cached?.trim()
+      if (motorista) cur.motoristas.add(motorista)
 
       if (e.type === 'PORTA') cur.porta++
       else if (e.type === 'FORA') cur.fora++
@@ -289,6 +291,7 @@ export const QueueDashboard: React.FC = () => {
     const rows: Array<{
       date: string
       itinerary: string
+      motoristas: string[]
       porta: number
       fora: number
       programados: number
@@ -301,6 +304,7 @@ export const QueueDashboard: React.FC = () => {
         rows.push({
           date,
           itinerary: itin,
+          motoristas: [...val.motoristas].sort((a, b) => a.localeCompare(b, 'pt-BR')),
           porta: val.porta,
           fora: val.fora,
           programados: val.prog,
@@ -1113,6 +1117,7 @@ export const QueueDashboard: React.FC = () => {
                       <tr className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
                         <th className="p-2.5">Data Logística</th>
                         <th className="p-2.5">Itinerário SAP</th>
+                        <th className="p-2.5" scope="col">Motorista</th>
                         <th className="p-2.5 text-center">PORTA</th>
                         <th className="p-2.5 text-center">FORA</th>
                         <th className="p-2.5 text-center">PROGRAMADOS</th>
@@ -1132,6 +1137,13 @@ export const QueueDashboard: React.FC = () => {
                               {itineraries.find((i) => i.sap_code === row.itinerary)?.description ||
                                 ''}
                             </div>
+                          </td>
+                          <td className="p-2.5">
+                            {row.motoristas.length ? (
+                              <ul className="space-y-0.5">
+                                {row.motoristas.map((nome) => <li key={nome}>{nome}</li>)}
+                              </ul>
+                            ) : '—'}
                           </td>
                           <td className="p-2.5 text-center font-bold text-sky-700">
                             {row.porta || '—'}
